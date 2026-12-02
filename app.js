@@ -8,8 +8,10 @@
   // stats
   $('#statCases').textContent = D.cases.length;
   $('#statIdeas').textContent = D.ideas.length;
+  document.querySelectorAll('[data-idea-total]').forEach((el) => { el.textContent = D.ideas.length; });
   $('#statUpdated').textContent = fmtDate(D.updated);
   $('#footUpdated').textContent = fmtDate(D.updated);
+  if (D.ideaAppsChecked && $('#appsChecked')) $('#appsChecked').textContent = fmtDate(D.ideaAppsChecked);
 
   // phone shot with numbered red boxes
   const shot = (img, alt, boxes = []) => {
@@ -64,6 +66,20 @@
   const orderIdx = (g) => { const i = D.ideaOrder.indexOf(g); return i < 0 ? 99 : i; };
   const ideasSorted = [...D.ideas].sort((a, b) => orderIdx(a.group) - orderIdx(b.group) || a.no - b.no);
   $('#ideaChips').innerHTML = groups.map((g) => `<button type="button" data-g="${esc(g)}" aria-pressed="${g === group}">${esc(g.replace('네이버 ', ''))}</button>`).join('');
+  // apps that pair well with each idea group
+  const appChips = (r) => (r.apps || []).map((a) => `<span class="app">${esc(a)}</span>`).join('') +
+    (r.login || []).map((a) => `<span class="app login">${esc(a)}</span>`).join('');
+  const renderApps = (gs) => {
+    const box = $('#ideaApps'); if (!box) return;
+    const A = D.ideaApps || {};
+    const shown = gs.filter((g) => A[g]);
+    box.hidden = !shown.length;
+    $('#ideaAppList').innerHTML = shown.map((g) => `
+      <div class="app-group">
+        <h4>${esc(g)}</h4>
+        ${A[g].map((r) => `<div class="app-row"><span class="use">${esc(r.use)}</span><div class="app-chips">${appChips(r)}</div></div>`).join('')}
+      </div>`).join('');
+  };
   const renderIdeas = () => {
     const q = $('#ideaSearch').value.trim().toLowerCase();
     const list = ideasSorted.filter((i) => (group === '전체' || i.group === group) &&
@@ -73,13 +89,14 @@
     $('#ideaMore').hidden = list.length <= limit;
     $('#ideaMore').textContent = `요청문 ${Math.min(12, list.length - limit)}개 더 보기 (남은 ${list.length - limit}개)`;
     $('#ideaList').innerHTML = shown.map((i) => `
-      <div class="idea">
-        <span class="g">${esc(i.group)} · ${i.no}번</span>
+      <div class="idea${i.long ? ' long' : ''}">
+        <span class="g">${esc(i.group)} · ${i.no}번${i.by ? ' · ' + esc(i.by) : ''}</span>
         <h4>${esc(i.title)}</h4>
-        <p class="q">“${esc(i.ask)}”</p>
+        <p class="q">${i.long ? esc(i.ask) : '“' + esc(i.ask) + '”'}</p>
         <p class="t">${esc(i.tip)}</p>
-        <div class="row"><a href="${esc(i.url)}" target="_blank" rel="noopener">원문</a><button class="copy" data-copy="${esc(i.ask)}">복사</button></div>
+        <div class="row"><a href="${esc(i.url)}" target="_blank" rel="noopener">${i.by ? '참고한 도움말' : '원문'}</a><button class="copy" data-copy="${esc(i.ask)}">${i.long ? '전체 복사' : '복사'}</button></div>
       </div>`).join('') || '<p>찾는 요청문이 없어요. 다른 말로 검색해 보세요.</p>';
+    renderApps(group === '전체' ? D.ideaOrder.filter((g) => list.some((i) => i.group === g)) : [group]);
   };
   $('#ideaSearch').addEventListener('input', () => { limit = 12; renderIdeas(); });
   $('#ideaMore').addEventListener('click', () => { limit += 12; renderIdeas(); });
